@@ -1,0 +1,38 @@
+services:
+  db:
+    container_name: go_blog_db
+    
+    restart:
+      always
+
+    env_file:
+      - .env
+
+    volumes:
+      - pgdata:/var/lib/postgresql
+
+    ports:
+      -   "5432:5432"
+
+    image: postgres:18
+
+  api:
+    container_name: go_blog_api
+
+    build: .
+
+    depends_on:
+      - db
+
+    restart:
+      always
+
+    env_file:
+      - .env
+
+    ports:
+      - "3000:3000"
+
+volumes:
+  pgdata:
+
