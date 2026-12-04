@@ -1,9 +1,19 @@
 package handler
 
 import (
+	"errors"
+
+	"github.com/bn-lima/goBlog/internal/repository"
+	"github.com/bn-lima/goBlog/internal/service"
 	"github.com/bn-lima/goBlog/internal/validator"
 	"github.com/gofiber/fiber/v3"
+	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
+
+type UserHandler struct {
+	DB *pgxpool.Pool
+}
 
 type RegisterUserRequest struct {
 	Username        string `json:"username" validate:"required,max=150,min=10"`
@@ -12,7 +22,7 @@ type RegisterUserRequest struct {
 	ConfirmPassword string `json:"confirm_password" validate:"required,eqfield=Password"`
 }
 
-func RegisterUser(c fiber.Ctx) error {
+func (h *UserHandler) RegisterUser(c fiber.Ctx) error {
 
 	var user RegisterUserRequest
 
@@ -26,6 +36,35 @@ func RegisterUser(c fiber.Ctx) error {
 		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
 			"errors": errs,
 		})
+	}
+
+	hashedPassword, err := service.HashPassword(user.Password)
+	if err != nil {
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
+			"error": err,
+		})
+	}
+
+	userRepository := repository.UserRepository{
+		Pool: h.DB,
+	}
+
+	err = userRepository.RegisterUser(
+		c.Context(),
+		user.Username, user.Email, string(hashedPassword),
+	)
+
+	var pgErr *pgconn.PgError
+
+	if err != nil {
+
+		if errors.As(err, &pgErr) {
+
+			if pgErr.Code == "23505" {
+				return c.SendStatus(409)
+			}
+		}
+		return c.SendStatus(500)
 	}
 
 	return c.Status(fiber.StatusCreated).JSON(fiber.Map{
