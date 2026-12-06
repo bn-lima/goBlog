@@ -49,6 +49,28 @@ func (h *UserHandler) RegisterUser(c fiber.Ctx) error {
 		Pool: h.DB,
 	}
 
+	conflictFields := map[string]string{}
+
+	if email, username, err := userRepository.UserExists(c.Context(), user.Email, user.Username); err != nil {
+		return c.SendStatus(500)
+
+	} else {
+
+		if email {
+			conflictFields["email"] = "this email is already used"
+		}
+
+		if username {
+			conflictFields["username"] = "this username is already used"
+		}
+
+		if len(conflictFields) > 0 {
+			return c.Status(fiber.StatusConflict).JSON(fiber.Map{
+				"errors": conflictFields,
+			})
+		}
+	}
+
 	err = userRepository.RegisterUser(
 		c.Context(),
 		user.Username, user.Email, string(hashedPassword),
