@@ -7,12 +7,13 @@ import (
 	"github.com/bn-lima/goBlog/internal/service"
 	"github.com/bn-lima/goBlog/internal/validator"
 	"github.com/gofiber/fiber/v3"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
-	"github.com/jackc/pgx/v5/pgxpool"
+	"golang.org/x/crypto/bcrypt"
 )
 
 type UserHandler struct {
-	DB *pgxpool.Pool
+	UserRepository *repository.UserRepository
 }
 
 type RegisterUserRequest struct {
@@ -45,9 +46,7 @@ func (h *UserHandler) RegisterUser(c fiber.Ctx) error {
 		})
 	}
 
-	userRepository := repository.UserRepository{
-		Pool: h.DB,
-	}
+	userRepository := h.UserRepository
 
 	conflictFields := map[string]string{}
 
@@ -92,4 +91,60 @@ func (h *UserHandler) RegisterUser(c fiber.Ctx) error {
 	return c.Status(fiber.StatusCreated).JSON(fiber.Map{
 		"message": "account created successfully",
 	})
+}
+
+type UserLoginRequest struct {
+	Email    string `json:"email" validate:"required,email"`
+	Password string `json:"password" validate:"min=8,max=72,required"`
+}
+
+func (h *UserHandler) LoginUser(c fiber.Ctx) error {
+
+	user := UserLoginRequest{}
+
+	if err := c.Bind().Body(&user); err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"error": "invalid body",
+		})
+	}
+
+	if errs := validator.Validate(user); errs != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"errors": errs,
+		})
+	}
+
+	userRepository := h.UserRepository
+
+	userId, err := userRepository.GetUserId(c.Context(), user.Email)
+
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{
+				"error": err,
+			})
+		}
+		return c.SendStatus(500)
+	}
+
+	if err := userRepository.CheckPassword(c.Context(), userId, user.Password); err != nil {
+		if errors.Is(err, bcrypt.ErrMismatchedHashAndPassword) {
+			return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{
+				"error": "invalid credentials",
+			})
+		}
+		return c.SendStatus(500)
+	}
+
+	token, err := service.GenerateJWT(userId)
+
+	if err != nil {
+		return c.SendStatus(500)
+	}
+
+	return c.Status(fiber.StatusOK).JSON(fiber.Map{
+		"access_token": token,
+		"token_type":   "Bearer",
+	})
+
 }

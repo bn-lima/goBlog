@@ -2,8 +2,11 @@ package repository
 
 import (
 	"context"
+	"errors"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"golang.org/x/crypto/bcrypt"
 )
 
 type UserRepository struct {
@@ -22,6 +25,40 @@ func (s *UserRepository) RegisterUser(ctx context.Context, username, email, pass
 	}
 
 	return nil
+}
+
+func (s *UserRepository) GetUserId(ctx context.Context, email string) (int64, error) {
+
+	var userID int64
+
+	if err := s.Pool.QueryRow(
+		ctx,
+		`SELECT id FROM users WHERE email=$1`,
+		email,
+	).Scan(&userID); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return 0, errors.New("user with this email does not exist")
+		}
+		return 0, err
+	}
+
+	return userID, nil
+}
+
+func (s *UserRepository) CheckPassword(ctx context.Context, userId int64, password string) error {
+
+	var userPassword string
+
+	if err := s.Pool.QueryRow(
+		ctx,
+		`SELECT password FROM users WHERE id=$1`,
+		userId,
+	).Scan(&userPassword); err != nil {
+		return err
+	}
+
+	return bcrypt.CompareHashAndPassword([]byte(userPassword), []byte(password))
+
 }
 
 func (s *UserRepository) UserExists(ctx context.Context, email, username string) (bool, bool, error) {
