@@ -148,3 +148,9 @@ func (h *UserHandler) LoginUser(c fiber.Ctx) error {
 	})
 
 }
+
+func (h *UserHandler) IsAuthenticated(c fiber.Ctx) error {
+	return c.Status(fiber.StatusOK).JSON(fiber.Map{
+		"message": "you are authenticated",
+	})
+}
