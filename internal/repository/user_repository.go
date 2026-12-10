@@ -27,7 +27,7 @@ func (s *UserRepository) RegisterUser(ctx context.Context, username, email, pass
 	return nil
 }
 
-func (s *UserRepository) GetUserId(ctx context.Context, email string) (int64, error) {
+func (s *UserRepository) GetUserId(ctx context.Context, email string) (uint64, error) {
 
 	var userID int64
 
@@ -42,10 +42,10 @@ func (s *UserRepository) GetUserId(ctx context.Context, email string) (int64, er
 		return 0, err
 	}
 
-	return userID, nil
+	return uint64(userID), nil
 }
 
-func (s *UserRepository) CheckPassword(ctx context.Context, userId int64, password string) error {
+func (s *UserRepository) CheckPassword(ctx context.Context, userId uint64, password string) error {
 
 	var userPassword string
 

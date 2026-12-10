@@ -136,15 +136,16 @@ func (h *UserHandler) LoginUser(c fiber.Ctx) error {
 		return c.SendStatus(500)
 	}
 
-	token, err := service.GenerateJWT(userId)
+	accessToken, refreshToken, err := service.GenerateJWT(userId)
 
 	if err != nil {
 		return c.SendStatus(500)
 	}
 
 	return c.Status(fiber.StatusOK).JSON(fiber.Map{
-		"access_token": token,
-		"token_type":   "Bearer",
+		"access_token":  accessToken,
+		"token_type":    "Bearer",
+		"refresh_token": refreshToken,
 	})
 
 }
