@@ -47,5 +47,7 @@ func Setup(app *fiber.App, pool *pgxpool.Pool) {
 
 	user.Post("/register", UserHandler.RegisterUser)
 	user.Post("/login", UserHandler.LoginUser)
+	user.Post("/refresh", UserHandler.Refresh)
 	protectedUser.Get("/is-authenticated", UserHandler.IsAuthenticated)
+
 }

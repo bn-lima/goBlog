@@ -1,6 +1,7 @@
 package service
 
 import (
+	"errors"
 	"os"
 	"strconv"
 	"time"
@@ -52,4 +53,58 @@ func GenerateJWT(userID uint64) (string, string, error) {
 	}
 
 	return tokenString, refreshString, nil
+}
+
+func GenerateNewAccessToken(userId uint64) (string, error) {
+
+	claims := TokenClaims{
+
+		TokenType: "access_token",
+
+		RegisteredClaims: jwt.RegisteredClaims{
+			Subject:   strconv.FormatUint(userId, 10),
+			IssuedAt:  jwt.NewNumericDate(time.Now()),
+			ExpiresAt: jwt.NewNumericDate(time.Now().Add(7 * 24 * time.Hour)),
+		},
+	}
+
+	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
+
+	accessToken, err := token.SignedString([]byte(os.Getenv("JWT_SECRET")))
+
+	if err != nil {
+		return "", err
+	}
+
+	return accessToken, nil
+
+}
+
+func ValidateRefreshToken(refreshToken string) (string, error) {
+	claims := &TokenClaims{}
+
+	token, err := jwt.ParseWithClaims(
+		refreshToken,
+		claims,
+		func(token *jwt.Token) (any, error) {
+			if token.Method != jwt.SigningMethodHS256 {
+				return nil, errors.New("invalid signing method")
+			}
+			return []byte(os.Getenv("JWT_SECRET")), nil
+		},
+	)
+
+	if err != nil {
+		return "", errors.New("invalid refresh_token")
+	}
+
+	if !token.Valid {
+		return "", errors.New("invalid refresh_token")
+	}
+
+	if claims.TokenType != "refresh_token" {
+		return "", errors.New("invalid token type")
+	}
+
+	return claims.Subject, nil
 }

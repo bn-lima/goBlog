@@ -2,6 +2,7 @@ package handler
 
 import (
 	"errors"
+	"strconv"
 
 	"github.com/bn-lima/goBlog/internal/repository"
 	"github.com/bn-lima/goBlog/internal/service"
@@ -154,4 +155,48 @@ func (h *UserHandler) IsAuthenticated(c fiber.Ctx) error {
 	return c.Status(fiber.StatusOK).JSON(fiber.Map{
 		"message": "you are authenticated",
 	})
+}
+
+type RefreshTokenRequest struct {
+	RefreshToken string `json:"refresh_token" validate:"required"`
+}
+
+func (h *UserHandler) Refresh(c fiber.Ctx) error {
+
+	var refreshTokenRequest RefreshTokenRequest
+
+	if err := c.Bind().Body(&refreshTokenRequest); err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"error": "invalid body",
+		})
+	}
+
+	if err := validator.Validate(refreshTokenRequest); err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"error": err,
+		})
+	}
+
+	stringUserId, err := service.ValidateRefreshToken(refreshTokenRequest.RefreshToken)
+
+	if err != nil {
+		return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{
+			"error": err.Error(),
+		})
+	}
+
+	userId, convErr := strconv.ParseUint(stringUserId, 10, 64)
+
+	if convErr != nil {
+		return c.SendStatus(500)
+	}
+
+	if accessToken, err := service.GenerateNewAccessToken(userId); err != nil {
+		return c.SendStatus(500)
+	} else {
+		return c.Status(fiber.StatusOK).JSON(fiber.Map{
+			"access_token": accessToken,
+		})
+	}
+
 }

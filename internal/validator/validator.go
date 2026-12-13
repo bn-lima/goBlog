@@ -19,6 +19,7 @@ var messages = map[string]string{
 	"password.max":              "password must be at most 72 characters",
 	"confirm_password.required": "confirm_password is required",
 	"confirm_password.eqfield":  "passwords do not match",
+	"refresh_token.required":    "refresh_token is required",
 }
 
 var validate = func() *v10.Validate {
