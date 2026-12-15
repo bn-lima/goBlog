@@ -9,9 +9,10 @@ import (
 	"github.com/gofiber/fiber/v3"
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/redis/go-redis/v9"
 )
 
-func Setup(app *fiber.App, pool *pgxpool.Pool) {
+func Setup(app *fiber.App, pool *pgxpool.Pool, redisClient *redis.Client) {
 
 	repository := repository.UserRepository{
 		Pool: pool,
@@ -19,6 +20,7 @@ func Setup(app *fiber.App, pool *pgxpool.Pool) {
 
 	UserHandler := handler.UserHandler{
 		UserRepository: &repository,
+		RedisClient:    redisClient,
 	}
 
 	app.Get("/", func(c fiber.Ctx) error {
@@ -48,6 +50,7 @@ func Setup(app *fiber.App, pool *pgxpool.Pool) {
 	user.Post("/register", UserHandler.RegisterUser)
 	user.Post("/login", UserHandler.LoginUser)
 	user.Post("/refresh", UserHandler.Refresh)
+	user.Post("logout", UserHandler.RevokeRefreshToken)
 	protectedUser.Get("/is-authenticated", UserHandler.IsAuthenticated)
 
 }

@@ -17,9 +17,17 @@ func main() {
 
 	defer pool.Close()
 
+	redisClient, err := database.CreateRedisClient()
+
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	defer redisClient.Close()
+
 	app := fiber.New()
 
-	routes.Setup(app, pool)
+	routes.Setup(app, pool, redisClient)
 
 	if err := app.Listen(":3000"); err != nil {
 		log.Fatal(err)

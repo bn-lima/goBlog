@@ -10,11 +10,13 @@ import (
 	"github.com/gofiber/fiber/v3"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/redis/go-redis/v9"
 	"golang.org/x/crypto/bcrypt"
 )
 
 type UserHandler struct {
 	UserRepository *repository.UserRepository
+	RedisClient    *redis.Client
 }
 
 type RegisterUserRequest struct {
@@ -198,5 +200,49 @@ func (h *UserHandler) Refresh(c fiber.Ctx) error {
 			"access_token": accessToken,
 		})
 	}
+
+}
+
+func (h *UserHandler) RevokeRefreshToken(c fiber.Ctx) error {
+	var refreshToken RefreshTokenRequest
+
+	if err := c.Bind().Body(&refreshToken); err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"error": "invalid body",
+		})
+	}
+
+	if err := validator.Validate(refreshToken); err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"error": err,
+		})
+	}
+
+	exists, err := service.IsTokenRevoked(
+		c.Context(),
+		refreshToken.RefreshToken,
+		h.RedisClient,
+	)
+
+	if err != nil {
+		if errors.Is(err, service.ErrInvalidToken) {
+			return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{
+				"error": "invalid refresh_token",
+			})
+		}
+		return c.SendStatus(500)
+	}
+
+	if exists {
+		return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{
+			"error": "This token has already been revoked",
+		})
+	}
+
+	if err := service.RevokeRefreshToken(c.Context(), refreshToken.RefreshToken, h.RedisClient); err != nil {
+		return c.SendStatus(500)
+	}
+
+	return c.SendStatus(204)
 
 }

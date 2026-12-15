@@ -33,6 +33,13 @@ services:
     ports:
       - "3000:3000"
 
+  redis:
+    container_name: go_blog_redis
+    image: redis:alpine
+    ports:
+      - "6379:6379"
+    restart: unless-stopped
+
 volumes:
   pgdata:
 

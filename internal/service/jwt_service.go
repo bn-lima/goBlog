@@ -1,12 +1,15 @@
 package service
 
 import (
+	"context"
 	"errors"
+	"fmt"
 	"os"
 	"strconv"
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
+	"github.com/redis/go-redis/v9"
 )
 
 type TokenClaims struct {
@@ -107,4 +110,96 @@ func ValidateRefreshToken(refreshToken string) (string, error) {
 	}
 
 	return claims.Subject, nil
+}
+
+func getRefreshTokeValues(refreshToken string) (map[string]string, error) {
+
+	claims := &TokenClaims{}
+
+	token, err := jwt.ParseWithClaims(
+		refreshToken,
+		claims,
+		func(token *jwt.Token) (any, error) {
+			if token.Method != jwt.SigningMethodHS256 {
+				return nil, errors.New("invalid signing method")
+			}
+			return []byte(os.Getenv("JWT_SECRET")), nil
+		},
+	)
+
+	if err != nil {
+		return nil, err
+	}
+
+	if !token.Valid {
+		return nil, errors.New("invalid token'")
+	}
+
+	if claims.TokenType != "refresh_token" {
+		return nil, errors.New("invalid token type")
+	}
+
+	tokenValues := map[string]string{
+		"TokenIssuer": claims.Issuer,
+		"TokenID":     claims.ID,
+		"TokenKey":    refreshToken,
+		"TokenType":   claims.TokenType,
+		"Subject":     claims.Subject,
+		"IssuedAt":    claims.IssuedAt.Format(time.RFC3339),
+		"ExpiresAt":   claims.ExpiresAt.Format(time.RFC3339),
+	}
+
+	return tokenValues, nil
+}
+
+var ErrInvalidToken = errors.New("invalid token")
+
+func IsTokenRevoked(ctx context.Context, refreshToken string, redisClient *redis.Client) (bool, error) {
+
+	tokenValues, err := getRefreshTokeValues(refreshToken)
+
+	if err != nil {
+		return false, fmt.Errorf("%w: %v", ErrInvalidToken, err)
+	}
+
+	exists, err := redisClient.Exists(
+		ctx,
+		tokenValues["TokenID"]+":"+tokenValues["TokenIssuer"],
+	).Result()
+
+	if err != nil {
+		return false, err
+	}
+
+	if exists == 1 {
+		return true, nil
+	}
+
+	return false, nil
+}
+
+func RevokeRefreshToken(ctx context.Context, refreshToken string, redisClient *redis.Client) error {
+
+	tokenValues, err := getRefreshTokeValues(refreshToken)
+
+	if err != nil {
+		return err
+	}
+
+	expiration, err := time.Parse(time.RFC3339, tokenValues["ExpiresAt"])
+
+	if err != nil {
+		return err
+	}
+
+	duration := time.Until(expiration)
+
+	redisClient.Set(
+		ctx,
+		tokenValues["TokenID"]+":"+tokenValues["TokenIssuer"],
+		tokenValues["TokenKey"],
+		duration,
+	)
+
+	return nil
 }
