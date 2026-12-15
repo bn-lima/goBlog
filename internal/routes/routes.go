@@ -27,9 +27,7 @@ func Setup(app *fiber.App, pool *pgxpool.Pool, redisClient *redis.Client) {
 		return c.SendString("main page")
 	})
 
-	user := app.Group("/user")
-
-	protectedUser := user.Group("/protected", jwtware.New(jwtware.Config{
+	middleware := jwtware.New(jwtware.Config{
 
 		SigningKey: jwtware.SigningKey{
 			Key: []byte(os.Getenv("JWT_SECRET")),
@@ -45,12 +43,15 @@ func Setup(app *fiber.App, pool *pgxpool.Pool, redisClient *redis.Client) {
 			}
 			return c.Next()
 		},
-	}))
+	})
 
-	user.Post("/register", UserHandler.RegisterUser)
-	user.Post("/login", UserHandler.LoginUser)
-	user.Post("/refresh", UserHandler.Refresh)
-	user.Post("logout", UserHandler.RevokeRefreshToken)
-	protectedUser.Get("/is-authenticated", UserHandler.IsAuthenticated)
+	mainGroup := app.Group("/api/v1")
+	authGroup := mainGroup.Group("/auth")
+
+	authGroup.Post("/register", UserHandler.RegisterUser)
+	authGroup.Post("/login", UserHandler.LoginUser)
+	authGroup.Post("/refresh", UserHandler.Refresh)
+	authGroup.Post("/logout", middleware, UserHandler.RevokeRefreshToken)
+	authGroup.Get("/is-authenticated", middleware, UserHandler.IsAuthenticated)
 
 }
