@@ -1,0 +1,10 @@
+CREATE TABLE blogs (
+    id BIGSERIAL PRIMARY KEY,
+    title VARCHAR(150) NOT NULL,
+    content VARCHAR(500) NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    author INT NOT NULL,
+
+    CONSTRAINT author_fk FOREIGN KEY (author)
+    REFERENCES users(id) ON DELETE CASCADE
+);

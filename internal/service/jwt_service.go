@@ -203,3 +203,44 @@ func RevokeRefreshToken(ctx context.Context, refreshToken string, redisClient *r
 
 	return nil
 }
+
+func GetUserIDByAccessToken(accessToken string) (uint64, error) {
+
+	claims := &TokenClaims{}
+
+	token, err := jwt.ParseWithClaims(
+		accessToken,
+		claims,
+		func(token *jwt.Token) (any, error) {
+			if token.Method != jwt.SigningMethodHS256 {
+				return 0, errors.New("invalid signing method")
+			}
+			return []byte(os.Getenv("JWT_SECRET")), nil
+		},
+	)
+
+	if err != nil {
+		return 0, errors.New("invalid token")
+	}
+
+	if !token.Valid {
+		return 0, errors.New("invalid token")
+	}
+
+	if claims.TokenType != "access_token" {
+		return 0, errors.New("invalid token type")
+	}
+
+	userID, err := strconv.ParseUint(
+		claims.Subject,
+		10,
+		64,
+	)
+
+	if err != nil {
+		return 0, errors.New("invalid id")
+	}
+
+	return userID, nil
+
+}

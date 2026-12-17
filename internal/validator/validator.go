@@ -20,6 +20,10 @@ var messages = map[string]string{
 	"confirm_password.required": "confirm_password is required",
 	"confirm_password.eqfield":  "passwords do not match",
 	"refresh_token.required":    "refresh_token is required",
+	"title.required":            "title is required",
+	"title.max":                 "title must be at most 150 characters",
+	"content.required":          "content is required",
+	"content.max":               "content must be at most 500 characters",
 }
 
 var validate = func() *v10.Validate {

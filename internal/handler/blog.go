@@ -1,0 +1,64 @@
+package handler
+
+import (
+	"github.com/bn-lima/goBlog/internal/repository"
+	"github.com/bn-lima/goBlog/internal/service"
+	"github.com/bn-lima/goBlog/internal/validator"
+	"github.com/gofiber/fiber/v3"
+)
+
+type BlogHandler struct {
+	BlogRepository *repository.BlogRepository
+}
+
+type CreateBlogRequest struct {
+	Title   string `json:"title" validate:"max=150,required"`
+	Content string `json:"content" validate:"max=500,required"`
+	Author  uint64
+}
+
+func (h *BlogHandler) CreateBlog(c fiber.Ctx) error {
+
+	var createBlogRequest CreateBlogRequest
+
+	if err := c.Bind().Body(&createBlogRequest); err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"error": "invalid body",
+		})
+	}
+
+	if err := validator.Validate(createBlogRequest); err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"error": err,
+		})
+	}
+
+	accessToken := service.GetFormatedAccessToken(c)
+
+	userID, err := service.GetUserIDByAccessToken(accessToken)
+	createBlogRequest.Author = userID
+
+	if err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"error": err.Error(),
+		})
+	}
+
+	createdBlog, err := h.BlogRepository.CreateBlog(
+		c.Context(),
+		createBlogRequest.Title,
+		createBlogRequest.Content,
+		createBlogRequest.Author,
+	)
+
+	if err != nil {
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
+			"error": err.Error(),
+		})
+	}
+
+	return c.Status(fiber.StatusCreated).JSON(fiber.Map{
+		"message": "blog created successfully",
+		"blog":    createdBlog,
+	})
+}

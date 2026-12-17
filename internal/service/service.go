@@ -1,6 +1,9 @@
 package service
 
 import (
+	"strings"
+
+	"github.com/gofiber/fiber/v3"
 	"golang.org/x/crypto/bcrypt"
 )
 
@@ -15,4 +18,14 @@ func HashPassword(password string) ([]byte, error) {
 	}
 
 	return hashedPassword, nil
+}
+
+func GetFormatedAccessToken(c fiber.Ctx) string {
+
+	accessToken := c.Get("Authorization")
+
+	formatedAccessToken := strings.Split(accessToken, " ")[1]
+
+	return formatedAccessToken
+
 }
