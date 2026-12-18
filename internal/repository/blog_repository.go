@@ -45,3 +45,42 @@ func (h *BlogRepository) CreateBlog(ctx context.Context, title, content string, 
 
 	return &createdBlog, nil
 }
+
+func (h *BlogRepository) BlogsList(ctx context.Context) ([]BlogFields, error) {
+
+	rows, err := h.Pool.Query(
+		ctx,
+		`SELECT id, title, content, created_at, author FROM blogs`,
+	)
+
+	if err != nil {
+		return nil, err
+	}
+
+	blogsList := []BlogFields{}
+
+	for rows.Next() {
+
+		blog := BlogFields{}
+
+		err := rows.Scan(
+			&blog.ID,
+			&blog.Title,
+			&blog.Content,
+			&blog.CreatedAt,
+			&blog.Author,
+		)
+
+		if err != nil {
+			return nil, err
+		}
+
+		blogsList = append(blogsList, blog)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	return blogsList, nil
+}

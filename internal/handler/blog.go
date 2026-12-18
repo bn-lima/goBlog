@@ -62,3 +62,17 @@ func (h *BlogHandler) CreateBlog(c fiber.Ctx) error {
 		"blog":    createdBlog,
 	})
 }
+
+func (h *BlogHandler) BlogsList(c fiber.Ctx) error {
+
+	blogsList, err := h.BlogRepository.BlogsList(c.Context())
+
+	if err != nil {
+		return c.SendStatus(500)
+	}
+
+	return c.Status(fiber.StatusOK).JSON(fiber.Map{
+		"blogs": blogsList,
+	})
+
+}
