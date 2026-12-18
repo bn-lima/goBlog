@@ -12,11 +12,12 @@ type BlogRepository struct {
 }
 
 type BlogFields struct {
-	ID        uint64
-	Title     string
-	Content   string
-	Author    uint64
-	CreatedAt time.Time
+	ID             uint64
+	Title          string
+	Content        string
+	Author         uint64
+	AuthorUsername string
+	CreatedAt      time.Time
 }
 
 func (h *BlogRepository) CreateBlog(ctx context.Context, title, content string, author uint64) (*BlogFields, error) {
@@ -44,6 +45,24 @@ func (h *BlogRepository) CreateBlog(ctx context.Context, title, content string, 
 	}
 
 	return &createdBlog, nil
+}
+
+func (h *BlogRepository) GetUsernameByID(ctx context.Context, id uint64) (string, error) {
+
+	var username string
+
+	err := h.Pool.QueryRow(
+		ctx,
+		`SELECT username FROM users WHERE id=$1`,
+		id,
+	).Scan(&username)
+
+	if err != nil {
+		return "", err
+	}
+
+	return username, nil
+
 }
 
 func (h *BlogRepository) BlogsList(ctx context.Context) ([]BlogFields, error) {
@@ -74,6 +93,14 @@ func (h *BlogRepository) BlogsList(ctx context.Context) ([]BlogFields, error) {
 		if err != nil {
 			return nil, err
 		}
+
+		username, err := h.GetUsernameByID(ctx, blog.Author)
+
+		if err != nil {
+			return nil, err
+		}
+
+		blog.AuthorUsername = username
 
 		blogsList = append(blogsList, blog)
 	}
