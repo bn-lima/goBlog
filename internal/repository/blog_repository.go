@@ -65,16 +65,38 @@ func (h *BlogRepository) GetUsernameByID(ctx context.Context, id uint64) (string
 
 }
 
-func (h *BlogRepository) BlogsList(ctx context.Context) ([]BlogFields, error) {
+func (h *BlogRepository) GetTotalBlogs(ctx context.Context) (int, error) {
+
+	var totalBlogs int
+
+	err := h.Pool.QueryRow(
+		ctx,
+		`SELECT COUNT(*) FROM blogs`,
+	).Scan(&totalBlogs)
+
+	if err != nil {
+		return 0, err
+	}
+
+	return totalBlogs, nil
+
+}
+
+func (h *BlogRepository) BlogsList(ctx context.Context, limit, offset int) ([]BlogFields, error) {
 
 	rows, err := h.Pool.Query(
 		ctx,
-		`SELECT id, title, content, created_at, author FROM blogs`,
+		`SELECT id, title, content, created_at, author FROM blogs
+		LIMIT $1 OFFSET $2`,
+		limit,
+		offset,
 	)
 
 	if err != nil {
 		return nil, err
 	}
+
+	defer rows.Close()
 
 	blogsList := []BlogFields{}
 

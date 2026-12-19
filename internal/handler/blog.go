@@ -1,6 +1,9 @@
 package handler
 
 import (
+	"strconv"
+
+	"github.com/bn-lima/goBlog/internal/pagination"
 	"github.com/bn-lima/goBlog/internal/repository"
 	"github.com/bn-lima/goBlog/internal/service"
 	"github.com/bn-lima/goBlog/internal/validator"
@@ -65,14 +68,56 @@ func (h *BlogHandler) CreateBlog(c fiber.Ctx) error {
 
 func (h *BlogHandler) BlogsList(c fiber.Ctx) error {
 
-	blogsList, err := h.BlogRepository.BlogsList(c.Context())
+	strPage := c.Query("page", "1")
+
+	page, err := strconv.Atoi(strPage)
+
+	if err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"error": "page must be a valid integer",
+		})
+	}
+
+	strLimit := c.Query("limit", "10")
+
+	limit, err := strconv.Atoi(strLimit)
+
+	if err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"error": "limit must be a valid integer",
+		})
+	}
+
+	offSet, err := pagination.CreateOffSet(page, limit)
+
+	if err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"error": "page or limit is out of range",
+		})
+	}
+
+	blogsList, err := h.BlogRepository.BlogsList(c.Context(), limit, offSet)
+
+	if err != nil {
+		return c.SendStatus(500)
+	}
+
+	totalBlogs, err := h.BlogRepository.GetTotalBlogs(c.Context())
+
+	if err != nil {
+		return c.SendStatus(500)
+	}
+
+	next, previous, err := pagination.GeneratePaginationLinks(totalBlogs, limit, page)
 
 	if err != nil {
 		return c.SendStatus(500)
 	}
 
 	return c.Status(fiber.StatusOK).JSON(fiber.Map{
-		"blogs": blogsList,
+		"next_page":     next,
+		"previous_page": previous,
+		"blogs":         blogsList,
 	})
 
 }
