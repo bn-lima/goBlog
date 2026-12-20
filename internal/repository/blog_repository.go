@@ -86,10 +86,10 @@ func (h *BlogRepository) BlogsList(ctx context.Context, limit, offset int) ([]Bl
 
 	rows, err := h.Pool.Query(
 		ctx,
-		`SELECT id, title, content, created_at, author FROM blogs
+		`SELECT b.id, b.title, b.content, b.created_at, b.author, u.username FROM blogs AS b
+		JOIN users AS u ON b.author = u.id
 		LIMIT $1 OFFSET $2`,
-		limit,
-		offset,
+		limit, offset,
 	)
 
 	if err != nil {
@@ -110,19 +110,12 @@ func (h *BlogRepository) BlogsList(ctx context.Context, limit, offset int) ([]Bl
 			&blog.Content,
 			&blog.CreatedAt,
 			&blog.Author,
+			&blog.AuthorUsername,
 		)
 
 		if err != nil {
 			return nil, err
 		}
-
-		username, err := h.GetUsernameByID(ctx, blog.Author)
-
-		if err != nil {
-			return nil, err
-		}
-
-		blog.AuthorUsername = username
 
 		blogsList = append(blogsList, blog)
 	}
