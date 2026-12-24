@@ -147,6 +147,32 @@ func (h *BlogRepository) IsBlogOwner(ctx context.Context, blogId, userId uint64)
 	return false, nil
 }
 
+func (h *BlogRepository) BlogDetail(ctx context.Context, blogId uint64) (*BlogFields, error) {
+
+	blog := BlogFields{}
+
+	err := h.Pool.QueryRow(
+		ctx,
+		`SELECT b.id, b.title, b.content, b.author, b.created_at, u.username FROM blogs AS b
+		JOIN users AS u ON b.author=u.id
+		WHERE b.id=$1`,
+		blogId,
+	).Scan(
+		&blog.ID,
+		&blog.Title,
+		&blog.Content,
+		&blog.Author,
+		&blog.CreatedAt,
+		&blog.AuthorUsername,
+	)
+
+	if err != nil {
+		return nil, err
+	}
+
+	return &blog, nil
+}
+
 func (h *BlogRepository) DeleteBlog(ctx context.Context, blogId uint64) error {
 	_, err := h.Pool.Exec(
 		ctx,

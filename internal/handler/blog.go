@@ -124,6 +124,34 @@ func (h *BlogHandler) BlogsList(c fiber.Ctx) error {
 
 }
 
+func (h *BlogHandler) BlogDetail(c fiber.Ctx) error {
+
+	blogId, err := strconv.ParseUint(c.Params("id"), 10, 64)
+
+	if err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"error": "invalid blog id",
+		})
+	}
+
+	blog, err := h.BlogRepository.BlogDetail(c.Context(), blogId)
+
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return c.Status(fiber.StatusNotFound).JSON(fiber.Map{
+				"error": "blog not found",
+			})
+		}
+		return c.SendStatus(500)
+
+	}
+
+	return c.Status(fiber.StatusOK).JSON(fiber.Map{
+		"blog": blog,
+	})
+
+}
+
 func (h *BlogHandler) DeleteBlog(c fiber.Ctx) error {
 
 	blogId, err := strconv.ParseUint(c.Params("id"), 10, 64)
