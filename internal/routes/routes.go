@@ -66,5 +66,6 @@ func Setup(app *fiber.App, pool *pgxpool.Pool, redisClient *redis.Client) {
 
 	blogGroup.Post("/create", middleware, BlogHandler.CreateBlog)
 	blogGroup.Get("/list", BlogHandler.BlogsList)
+	blogGroup.Delete("/:id/delete", middleware, BlogHandler.DeleteBlog)
 
 }

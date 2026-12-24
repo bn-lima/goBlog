@@ -126,3 +126,37 @@ func (h *BlogRepository) BlogsList(ctx context.Context, limit, offset int) ([]Bl
 
 	return blogsList, nil
 }
+
+func (h *BlogRepository) IsBlogOwner(ctx context.Context, blogId, userId uint64) (bool, error) {
+	var authorId uint64
+
+	err := h.Pool.QueryRow(
+		ctx,
+		`SELECT author FROM blogs WHERE id=$1`,
+		blogId,
+	).Scan(&authorId)
+
+	if err != nil {
+		return false, err
+	}
+
+	if authorId == userId {
+		return true, nil
+	}
+
+	return false, nil
+}
+
+func (h *BlogRepository) DeleteBlog(ctx context.Context, blogId uint64) error {
+	_, err := h.Pool.Exec(
+		ctx,
+		`DELETE FROM blogs WHERE id=$1`,
+		blogId,
+	)
+
+	if err != nil {
+		return err
+	}
+
+	return nil
+}

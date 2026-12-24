@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"errors"
 	"strconv"
 
 	"github.com/bn-lima/goBlog/internal/pagination"
@@ -8,6 +9,7 @@ import (
 	"github.com/bn-lima/goBlog/internal/service"
 	"github.com/bn-lima/goBlog/internal/validator"
 	"github.com/gofiber/fiber/v3"
+	"github.com/jackc/pgx/v5"
 )
 
 type BlogHandler struct {
@@ -120,4 +122,50 @@ func (h *BlogHandler) BlogsList(c fiber.Ctx) error {
 		"blogs":         blogsList,
 	})
 
+}
+
+func (h *BlogHandler) DeleteBlog(c fiber.Ctx) error {
+
+	blogId, err := strconv.ParseUint(c.Params("id"), 10, 64)
+
+	if err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"error": "invalid id",
+		})
+	}
+
+	userId, err := service.GetUserIDByAccessToken(service.GetFormatedAccessToken(c))
+
+	if err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"error": err,
+		})
+	}
+
+	isOwner, err := h.BlogRepository.IsBlogOwner(c.Context(), blogId, userId)
+
+	if err != nil {
+
+		if errors.Is(err, pgx.ErrNoRows) {
+			return c.Status(fiber.StatusNotFound).JSON(fiber.Map{
+				"detail": "This blog does not exist",
+			})
+		}
+
+		return c.SendStatus(500)
+	}
+
+	if !isOwner {
+		return c.Status(fiber.StatusForbidden).JSON(fiber.Map{
+			"error": "you are not allowed to delete this blog",
+		})
+	}
+
+	err = h.BlogRepository.DeleteBlog(c.Context(), blogId)
+
+	if err != nil {
+		return c.SendStatus(500)
+	}
+
+	return c.SendStatus(204)
 }
