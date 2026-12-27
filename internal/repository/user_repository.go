@@ -2,9 +2,7 @@ package repository
 
 import (
 	"context"
-	"errors"
 
-	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"golang.org/x/crypto/bcrypt"
 )
@@ -36,9 +34,6 @@ func (s *UserRepository) GetUserId(ctx context.Context, email string) (uint64, e
 		`SELECT id FROM users WHERE email=$1`,
 		email,
 	).Scan(&userID); err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return 0, errors.New("user with this email does not exist")
-		}
 		return 0, err
 	}
 

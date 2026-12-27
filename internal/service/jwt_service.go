@@ -3,12 +3,12 @@ package service
 import (
 	"context"
 	"errors"
-	"fmt"
 	"os"
 	"strconv"
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
+	"github.com/google/uuid"
 	"github.com/redis/go-redis/v9"
 )
 
@@ -41,6 +41,8 @@ func GenerateJWT(userID uint64) (string, string, error) {
 	refreshClaims := TokenClaims{
 		TokenType: "refresh_token",
 		RegisteredClaims: jwt.RegisteredClaims{
+			Issuer:    "goBlog",
+			ID:        uuid.NewString(),
 			Subject:   strconv.FormatUint(userID, 10),
 			IssuedAt:  jwt.NewNumericDate(time.Now()),
 			ExpiresAt: jwt.NewNumericDate(time.Now().Add(7 * 24 * time.Hour)),
@@ -67,7 +69,7 @@ func GenerateNewAccessToken(userId uint64) (string, error) {
 		RegisteredClaims: jwt.RegisteredClaims{
 			Subject:   strconv.FormatUint(userId, 10),
 			IssuedAt:  jwt.NewNumericDate(time.Now()),
-			ExpiresAt: jwt.NewNumericDate(time.Now().Add(7 * 24 * time.Hour)),
+			ExpiresAt: jwt.NewNumericDate(time.Now().Add(time.Minute * 15)),
 		},
 	}
 
@@ -139,6 +141,10 @@ func getRefreshTokeValues(refreshToken string) (map[string]string, error) {
 		return nil, errors.New("invalid token type")
 	}
 
+	if claims.IssuedAt == nil || claims.ExpiresAt == nil {
+		return nil, errors.New("invalid token dates")
+	}
+
 	tokenValues := map[string]string{
 		"TokenIssuer": claims.Issuer,
 		"TokenID":     claims.ID,
@@ -153,13 +159,26 @@ func getRefreshTokeValues(refreshToken string) (map[string]string, error) {
 }
 
 var ErrInvalidToken = errors.New("invalid token")
+var ErrInvalidTokenID = errors.New("invalid token_id")
+var ErrInvalidTokenIssuer = errors.New("invalid token_issuer")
 
 func IsTokenRevoked(ctx context.Context, refreshToken string, redisClient *redis.Client) (bool, error) {
 
 	tokenValues, err := getRefreshTokeValues(refreshToken)
 
 	if err != nil {
-		return false, fmt.Errorf("%w: %v", ErrInvalidToken, err)
+		return false, ErrInvalidToken
+	}
+
+	tokenId := tokenValues["TokenID"]
+	tokenIssuer := tokenValues["TokenIssuer"]
+
+	if tokenId == "" {
+		return false, ErrInvalidTokenID
+	}
+
+	if tokenIssuer == "" {
+		return false, ErrInvalidTokenIssuer
 	}
 
 	exists, err := redisClient.Exists(
@@ -194,12 +213,10 @@ func RevokeRefreshToken(ctx context.Context, refreshToken string, redisClient *r
 
 	duration := time.Until(expiration)
 
-	redisClient.Set(
+	return redisClient.Set(
 		ctx,
 		tokenValues["TokenID"]+":"+tokenValues["TokenIssuer"],
 		tokenValues["TokenKey"],
 		duration,
-	)
-
-	return nil
+	).Err()
 }

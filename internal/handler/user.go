@@ -124,7 +124,7 @@ func (h *UserHandler) LoginUser(c fiber.Ctx) error {
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{
-				"error": err,
+				"error": "invalid email or password",
 			})
 		}
 		return c.SendStatus(500)
@@ -187,6 +187,33 @@ func (h *UserHandler) Refresh(c fiber.Ctx) error {
 		})
 	}
 
+	exists, err := service.IsTokenRevoked(
+		c.Context(),
+		refreshTokenRequest.RefreshToken,
+		h.RedisClient,
+	)
+
+	if err != nil {
+
+		switch {
+
+		case errors.Is(err, service.ErrInvalidTokenID),
+			errors.Is(err, service.ErrInvalidTokenIssuer),
+			errors.Is(err, service.ErrInvalidToken):
+			return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{
+				"error": err.Error(),
+			})
+		}
+
+		return c.SendStatus(500)
+	}
+
+	if exists {
+		return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{
+			"error": "This token has already been revoked",
+		})
+	}
+
 	userId, convErr := strconv.ParseUint(stringUserId, 10, 64)
 
 	if convErr != nil {
@@ -225,11 +252,17 @@ func (h *UserHandler) RevokeRefreshToken(c fiber.Ctx) error {
 	)
 
 	if err != nil {
-		if errors.Is(err, service.ErrInvalidToken) {
+
+		switch {
+
+		case errors.Is(err, service.ErrInvalidTokenID),
+			errors.Is(err, service.ErrInvalidTokenIssuer),
+			errors.Is(err, service.ErrInvalidToken):
 			return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{
-				"error": "invalid refresh_token",
+				"error": err.Error(),
 			})
 		}
+
 		return c.SendStatus(500)
 	}
 
