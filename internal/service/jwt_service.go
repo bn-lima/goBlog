@@ -177,7 +177,7 @@ func IsTokenRevoked(ctx context.Context, refreshToken string, redisClient *redis
 		return false, ErrInvalidTokenID
 	}
 
-	if tokenIssuer == "" {
+	if tokenIssuer != "goBlog" {
 		return false, ErrInvalidTokenIssuer
 	}
 
