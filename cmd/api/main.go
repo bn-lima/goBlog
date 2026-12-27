@@ -17,6 +17,12 @@ func main() {
 
 	defer pool.Close()
 
+	migrationError := database.RunMigrations(pool)
+
+	if migrationError != nil {
+		log.Fatal(migrationError)
+	}
+
 	redisClient, err := database.CreateRedisClient()
 
 	if err != nil {

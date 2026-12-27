@@ -14,12 +14,12 @@ import (
 
 func Setup(app *fiber.App, pool *pgxpool.Pool, redisClient *redis.Client) {
 
-	repository := repository.UserRepository{
+	userRepository := repository.UserRepository{
 		Pool: pool,
 	}
 
 	UserHandler := handler.UserHandler{
-		UserRepository: &repository,
+		UserRepository: &userRepository,
 		RedisClient:    redisClient,
 	}
 
@@ -53,5 +53,20 @@ func Setup(app *fiber.App, pool *pgxpool.Pool, redisClient *redis.Client) {
 	authGroup.Post("/refresh", UserHandler.Refresh)
 	authGroup.Post("/logout", middleware, UserHandler.RevokeRefreshToken)
 	authGroup.Get("/is-authenticated", middleware, UserHandler.IsAuthenticated)
+
+	BlogRepository := repository.BlogRepository{
+		Pool: pool,
+	}
+
+	BlogHandler := handler.BlogHandler{
+		BlogRepository: &BlogRepository,
+	}
+
+	blogGroup := mainGroup.Group("/blog")
+
+	blogGroup.Post("/create", middleware, BlogHandler.CreateBlog)
+	blogGroup.Get("/list", BlogHandler.BlogsList)
+	blogGroup.Get("/:id/detail", BlogHandler.BlogDetail)
+	blogGroup.Delete("/:id/delete", middleware, BlogHandler.DeleteBlog)
 
 }
